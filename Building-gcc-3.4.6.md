@@ -1,5 +1,3 @@
-# Building gcc-3.4.6 
-
 I started using gcc-3.4.6 to cross-compile binutils-2.14 and gcc-3.2.2 some years back to avoid having to downgrade to older versions of Linux.
 
 This is just a rough list of the problems and solutions I went through to get a successful build of gcc-3.4.6 on the latest 64-bit version of Debian/Ubuntu based OSes. It runs, but I'm not sure if it's sane. I didn't try to cross-compile gcc-3.2.3, yet.
