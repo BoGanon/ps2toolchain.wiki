@@ -36,7 +36,7 @@ MULTILIB_OSDIRNAMES = ../lib/x86_64-linux-gnu ../lib32
 ```bash
 ../gcc-3.4.6/configure --prefix=/usr --disable-multilib --disable-nls \
   --enable-shared --enable-languages=c,c++ --enable-threads=posix \
-  --mandir=/usr/share/man --libexec-dir=/usr/lib --libdir=/usr/lib \
+  --mandir=/usr/share/man --libexec=/usr/lib --libdir=/usr/lib \
   --enable-__cxa_atexit --enable-clocale=gnu --program-suffix=-3.4
 ```
 **Note**: Remember to customize the prefix path. I use "/usr" because I roll my own deb packages so I can install using dpkg.
@@ -51,29 +51,6 @@ I use DESTDIR to install to a temporary directory to check out what files go whe
 mkdir $HOME/gcc-3.4.6-unique
 make DESTDIR=$HOME/gcc-3.4.6-unique install
 ```
-# Extra Steps
-Extra steps to complete if installing into the system via dpkg or other package manager to "/usr".
-##Remove old versions of standard shared/static libraries so they don't overwrite new ones
-```bash
-cd $HOME/gcc-3.4.6-unique/usr/lib
-rm -r ./x86_64-linux-gnu
-```
-##Remove old versions of manpages that create install conflicts
-```bash
-cd $HOME/gcc-3.4.6-unique/usr/share/man
-rm -r man7
-```
-##Compress the remaining manpages
-```bash
-cd $HOME/gcc-3.4.6-unique/usr/share/man/man1
-gzip ./*
-```
-##Remove info files
-The "/usr/info directory" moved to "/usr/share/info" but moving them might create a conflict.
-```bash
-cd $HOME/gcc-3.4.6-unique/usr
-rm -r ./info
-```
 #Problems Encountered
 ##Error: 
 * File stubs.h, stubs-32.h, or cdefs.h not found
@@ -82,7 +59,7 @@ rm -r ./info
 * genmodes: No such file or directory
 
 ##Solution:
-These are all related to multilib support. The internal programs that gcc builds, like genmodes, can't find "ld-linux-x86-64.so.2" because the path is changed. The programs build without error, just won't run. The crti.o errors stem from the same problem, I think. The search paths are missing or wrong. Compiling with a 64-bit compiler and linking 32-bit crti.o's or vice-versa. 
+These are all related to multiarch support. The internal programs that gcc builds, like genmodes, can't find "ld-linux-x86-64.so.2" because the path has been changed. The programs build without error, just won't run. The crti.o errors stem from the same problem, I think. The search paths are misconfigured. Compiling with a 64-bit compiler and linking 32-bit crti.o's or vice-versa. 
 
 * Install gcc-multilib instead of using native compiler via apt-get. There's probably a better way but this works for now.
 ```bash
@@ -95,4 +72,10 @@ sudo apt-get install gcc-multilib g++-multilib libmpc-dev bison flex
 * CXXABI_1.3.8 not found
 
 ##Solution:
-I bypassed it by adding "--disable-nls" to the configuration options. It speeds up compile time, but it disables native language support so gcc only uses English. At some point while building the language support for libstdc++, gcc-3.4.6 decides to link system libraries to it's internally built libstdc++.so.6 which doesn't support the CXXABI_1.3.8 that's needed by newer libraries.
+I bypassed it by adding "--disable-nls" to the configuration options. At some point while building the language support for libstdc++, gcc-3.4.6 links system libraries to its internally built libstdc++.so.6 which doesn't support the CXXABI_1.3.8.
+
+##Error:
+* lgcc_s not found
+
+##Solution:
+The system libraries aren't in gcc-3.4.6's default search paths so the linker can't find them. Symlinking the native system's libraries to gcc-3.4.6's libdir is a temporary fix.
