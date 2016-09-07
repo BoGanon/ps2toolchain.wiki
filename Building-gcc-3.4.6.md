@@ -1,4 +1,4 @@
-I started using gcc-3.4.6 to cross-compile binutils-2.14 and gcc-3.2.2 a few years back when gcc-3.2.2 started having  ICE problems or not compiling with the native compiler. It's a good middleman compiler for compiling older legacy code. I've been maintaining and installing it alongside the system's native compiler.
+I started using gcc-3.4.6 to cross-compile binutils-2.14 and gcc-3.2.2 a few years back when gcc-3.2.2 started having  ICE problems or erring out during compilation with the native compiler. It's a good middleman compiler for compiling older legacy code. I've been maintaining and installing it alongside the system's native compiler.
 
 This is just a rough list of the steps, problems, and solutions I went through to get a successful build of gcc-3.4.6 on the latest 64-bit version of Debian/Ubuntu based OSes.
 
@@ -36,13 +36,11 @@ MULTILIB_OSDIRNAMES = ../lib/x86_64-linux-gnu ../lib32
 ```bash
 ../gcc-3.4.6/configure --prefix=$prefix --disable-multilib --disable-nls --enable-shared --enable-languages=c,c++ --enable-threads=posix --mandir=/usr/share/man --libexec=/usr/lib --libdir=/usr/lib --enable-__cxa_atexit --enable-clocale=gnu --program-suffix=-3.4 --build=x86_64-linux-gnu --host=x86_64-linux-gnu --target=x86_64-linux-gnu
 ```
-#Building and installing gcc
+#Building gcc
 ##Build
 ```bash
 make --bootstrap
 ```
-Then, install using a DESTDIR to rearrange some files that causes conflicts.
-
 #Problems Encountered
 ##Error: 
 * File stubs.h, stubs-32.h, or cdefs.h not found
@@ -70,9 +68,7 @@ I bypassed it by adding "--disable-nls" to the configuration options. At some po
 * lgcc_s not found
 
 ##Solution:
-The system libraries aren't in gcc-3.4.6's default search paths so the linker can't find them. Symlinking the native system's libraries to gcc-3.4.6's libdir will fix that
-
-For example, preferably in a DESTDIR copy.
+The system libraries aren't in gcc-3.4.6's default search paths so the linker can't find them. Symlinking the native system's libraries to gcc-3.4.6's libdir will fix that.
 ```bash
 # Symlink to the system's libgcc_s and libstdc++ shared libraries in gcc-3.4.6's libdir
 # $prefix is the path passed to --prefix during configure
@@ -81,4 +77,4 @@ ln -s /lib/x86_64-linux-gnu/libgcc_s.so.1 libgcc_s.so
 ln -s /usr/lib/x86_64-linux-gnu/libstdc++.so.6 libstdc++.so
 ```
 #Additional cleanup before install/packaging
-I move the static libstdc++.a and libsupc++.a libraries to gcc-3.4.6's libdir. Then I remove the old shared libraries built by gcc-3.4.6.
+I move gcc-3.4.6's static libstdc++.a and libsupc++.a libraries to gcc-3.4.6's libdir. Then I remove the old shared libraries built by gcc-3.4.6.
