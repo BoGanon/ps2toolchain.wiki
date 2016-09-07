@@ -1,6 +1,6 @@
-I started using gcc-3.4.6 to cross-compile binutils-2.14 and gcc-3.2.2 some years back to avoid having to downgrade to older versions of Linux.
+I started using gcc-3.4.6 to cross-compile binutils-2.14 and gcc-3.2.2 a few years back when gcc-3.2.2 started having  ICE problems or not compiling with the native compiler. It's a good middleman compiler for compiling older legacy code. I've been maintaining and installing it alongside the system's native compiler.
 
-This is just a rough list of the problems and solutions I went through to get a successful build of gcc-3.4.6 on the latest 64-bit version of Debian/Ubuntu based OSes. It runs, but I'm not sure if it's sane. I didn't try to cross-compile gcc-3.2.3, yet.
+This is just a rough list of the steps, problems, and solutions I went through to get a successful build of gcc-3.4.6 on the latest 64-bit version of Debian/Ubuntu based OSes.
 
 #Configure gcc
 ##Prevent fixincludes from running 
@@ -12,9 +12,9 @@ sed -i -e 's@\./fixinc\.sh@-c true@' gcc/Makefile.in
 sed -i 's/install_to_$(INSTALL_DEST) //' libiberty/Makefile.in
 ```
 ##Fix internal paths for new Multiarch spec
-The [Multiarch](https://wiki.debian.org/Multiarch) spec has changed at least twice since gcc-3.4.6's release so the 64-bit shared libraries aren't where they used to be. 
+The [Multiarch](https://wiki.debian.org/Multiarch) spec changed the paths of libraries since gcc-3.4.6's release. 
 
-Right now "/lib32/ld-linux.so.2" is still softlinked to "/lib/ld-linux.so.2". The 64-bit version is in "/lib/x86_64-linux-gnu" on my machine, elementaryOS.
+Right now "/lib32/ld-linux.so.2" is symlinked to "/lib/ld-linux.so.2". The 64-bit version is "/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2".
 
 Change LINK_SPEC definition in gcc/config/i386/linux64.h to support new spec (around line 60).
 ```c
@@ -23,7 +23,7 @@ Change LINK_SPEC definition in gcc/config/i386/linux64.h to support new spec (ar
   %{!shared: \
     %{!static: \
       %{rdynamic:-export-dynamic} \
-      %{m32:%{!dynamic-linker:-dynamic-linker /lib/ld-linux.so.2}} \
+      %{m32:%{!dynamic-linker:-dynamic-linker /lib32/ld-linux.so.2}} \
       %{!m32:%{!dynamic-linker:-dynamic-linker /lib/x86_64-linux-gnu/ld-linux-x86-64.so.2}}} \
     %{static:-static}}"
 ```
@@ -34,23 +34,15 @@ MULTILIB_OSDIRNAMES = ../lib/x86_64-linux-gnu ../lib32
 **Warning**: The paths used might be different for your flavor of Linux and might change in the future.
 ##Configure options
 ```bash
-../gcc-3.4.6/configure --prefix=/usr --disable-multilib --disable-nls \
-  --enable-shared --enable-languages=c,c++ --enable-threads=posix \
-  --mandir=/usr/share/man --libexec=/usr/lib --libdir=/usr/lib \
-  --enable-__cxa_atexit --enable-clocale=gnu --program-suffix=-3.4
+../gcc-3.4.6/configure --prefix=$prefix --disable-multilib --disable-nls --enable-shared --enable-languages=c,c++ --enable-threads=posix --mandir=/usr/share/man --libexec=/usr/lib --libdir=/usr/lib --enable-__cxa_atexit --enable-clocale=gnu --program-suffix=-3.4 --build=x86_64-linux-gnu --host=x86_64-linux-gnu --target=x86_64-linux-gnu
 ```
-**Note**: Remember to customize the prefix path. I use "/usr" because I roll my own deb packages so I can install using dpkg.
 #Building and installing gcc
 ##Build
 ```bash
 make --bootstrap
 ```
-## Install
-I use DESTDIR to install to a temporary directory to check out what files go where. I usually make sure the directory exists first by creating it.
-```bash
-mkdir $HOME/gcc-3.4.6-unique
-make DESTDIR=$HOME/gcc-3.4.6-unique install
-```
+Then, install using a DESTDIR to rearrange some files that causes conflicts.
+
 #Problems Encountered
 ##Error: 
 * File stubs.h, stubs-32.h, or cdefs.h not found
@@ -59,7 +51,7 @@ make DESTDIR=$HOME/gcc-3.4.6-unique install
 * genmodes: No such file or directory
 
 ##Solution:
-These are all related to multiarch support. The internal programs that gcc builds, like genmodes, can't find "ld-linux-x86-64.so.2" because the path has been changed. The programs build without error, just won't run. The crti.o errors stem from the same problem, I think. The search paths are misconfigured. Compiling with a 64-bit compiler and linking 32-bit crti.o's or vice-versa. 
+These are all related to multiarch support. The internal programs that gcc builds, like genmodes, can't find "ld-linux-x86-64.so.2" because the path has been changed. The programs build without error but error out when ran. The crti.o errors stem from the same problem, I think. The search paths are misconfigured. Compiling with a 64-bit compiler and linking 32-bit crti.o's or vice-versa. 
 
 * Install gcc-multilib instead of using native compiler via apt-get. There's probably a better way but this works for now.
 ```bash
@@ -78,4 +70,15 @@ I bypassed it by adding "--disable-nls" to the configuration options. At some po
 * lgcc_s not found
 
 ##Solution:
-The system libraries aren't in gcc-3.4.6's default search paths so the linker can't find them. Symlinking the native system's libraries to gcc-3.4.6's libdir is a temporary fix.
+The system libraries aren't in gcc-3.4.6's default search paths so the linker can't find them. Symlinking the native system's libraries to gcc-3.4.6's libdir will fix that
+
+For example, preferably in a DESTDIR copy.
+```bash
+# Symlink to the system's libgcc_s and libstdc++ shared libraries in gcc-3.4.6's libdir
+# $prefix is the path passed to --prefix during configure
+cd $prefix/lib/gcc/x86_64-linux-gnu/3.4.6
+ln -s /lib/x86_64-linux-gnu/libgcc_s.so.1 libgcc_s.so
+ln -s /usr/lib/x86_64-linux-gnu/libstdc++.so.6 libstdc++.so
+```
+#Additional cleanup before install/packaging
+I move the static libstdc++.a and libsupc++.a libraries to gcc-3.4.6's libdir. Then I remove the old shared libraries built by gcc-3.4.6.
