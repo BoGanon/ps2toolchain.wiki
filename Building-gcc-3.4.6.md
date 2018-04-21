@@ -13,11 +13,9 @@ sed -i -e 's@\./fixinc\.sh@-c true@' gcc/Makefile.in
 sed -i 's/install_to_$(INSTALL_DEST) //' libiberty/Makefile.in
 ```
 ## Fix internal paths for new Multiarch spec
-The [Multiarch](https://wiki.debian.org/Multiarch) spec changed the paths of libraries since gcc-3.4.6's release. 
+The [Multiarch](https://wiki.debian.org/Multiarch) spec changed the paths of libraries since gcc-3.4.6's release. As of writing this, "/lib32/ld-linux.so.2" is symlinked to "/lib/ld-linux.so.2". The 64-bit version is "/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2".
 
-Right now "/lib32/ld-linux.so.2" is symlinked to "/lib/ld-linux.so.2". The 64-bit version is "/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2".
-
-Change LINK_SPEC definition in gcc/config/i386/linux64.h to support new spec (around line 60).
+* Change LINK_SPEC definition in gcc/config/i386/linux64.h to support new spec (around line 60).
 ```c
 #define LINK_SPEC "%{!m32:-m elf_x86_64} %{m32:-m elf_i386} \
   %{shared:-shared} \
@@ -28,7 +26,7 @@ Change LINK_SPEC definition in gcc/config/i386/linux64.h to support new spec (ar
       %{!m32:%{!dynamic-linker:-dynamic-linker /lib/x86_64-linux-gnu/ld-linux-x86-64.so.2}}} \
     %{static:-static}}"
 ```
-Change MULTILIB_OSDIRNAMES in gcc/config/i386/t-linux64 to support new spec.
+* Change MULTILIB_OSDIRNAMES in gcc/config/i386/t-linux64 to support new spec.
 ```c
 MULTILIB_OSDIRNAMES = ../lib/x86_64-linux-gnu ../lib32
 ```
@@ -50,7 +48,7 @@ make --bootstrap
 * genmodes: No such file or directory
 
 ## Solution:
-These are all related to multiarch support. The internal programs that gcc builds, like genmodes, can't find "ld-linux-x86-64.so.2" because the path has been changed. The programs build without error but error out when ran. The crti.o errors stem from the same problem, I think. The search paths are misconfigured. Compiling with a 64-bit compiler and linking 32-bit crti.o's or vice-versa. 
+These are all related to multiarch support. The executables can't find "ld-linux-x86-64.so.2" because the path is no longer valid. The crti.o errors stem from the same problem, I think.
 
 * Install gcc-multilib instead of using native compiler via apt-get. There's probably a better way but this works for now.
 ```bash
@@ -63,7 +61,7 @@ sudo apt-get install gcc-multilib g++-multilib libmpc-dev bison flex
 * CXXABI_1.3.8 not found
 
 ## Solution:
-I bypassed it by adding "--disable-nls" to the configuration options. At some point while building the language support for libstdc++, gcc-3.4.6 links system libraries to its internally built libstdc++.so.6 which doesn't support the CXXABI_1.3.8.
+Add "--disable-nls" to the configuration options. At some point while building the language support for libstdc++, gcc-3.4.6 links system libraries to its internally built libstdc++.so.6 which doesn't support the CXXABI_1.3.8.
 
 ## Error:
 * lgcc_s not found
@@ -78,4 +76,10 @@ ln -s /lib/x86_64-linux-gnu/libgcc_s.so.1 libgcc_s.so
 ln -s /usr/lib/x86_64-linux-gnu/libstdc++.so.6 libstdc++.so
 ```
 # Additional cleanup before install/packaging
-I move gcc-3.4.6's static libstdc++.a and libsupc++.a libraries to gcc-3.4.6's libdir. Then I remove the old shared libraries built by gcc-3.4.6.
+I move gcc-3.4.6's static libstdc++.a and libsupc++.a libraries to gcc-3.4.6's libdir. Then I remove the old shared libraries built by gcc-3.4.6 to prevent conflicts.
+```bash
+cd $prefix/usr/lib/x86_64-linux-gnu
+mv ./*.a ../gcc/x86_64-linux-gnu/3.4.6/
+cd ..
+rm -r x86_64-linux-gnu
+```
