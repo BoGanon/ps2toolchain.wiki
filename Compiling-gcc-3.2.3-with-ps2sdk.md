@@ -141,6 +141,7 @@ find . | xargs file | grep "executable" | grep ELF | cut -f 1 -d : | xargs strip
 cd $PKGTMP/opt/ps2dev/ee/lib/gcc-lib/ee/3.2.3
 for _file in "cc1" "cc1plus" "collect2" "cpp0" "tradcpp0"; do \
 strip --strip-unneeded $_file; done
+cd $BLDTMP
 ```
 ### IOP
 ```sh
@@ -153,6 +154,7 @@ CC=gcc-3.4 CFLAGS_FOR_TARGET="-G0" make
 CC=gcc-3.4 make -j1 DESTDIR=$PKGTMP install
 cd $PKGTMP/opt/ps2dev/iop/bin
 find . | xargs file | grep "executable" | grep ELF | cut -f 1 -d : | xargs strip --strip-unneeded 2> /dev/null
+cd $BLDTMP
 ```
 In the cross-ps2 folder should be a complete build environment.
 Copy the ps2dev folder to /opt
