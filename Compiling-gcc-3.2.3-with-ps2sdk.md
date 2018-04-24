@@ -118,6 +118,7 @@ cd $BLDTMP
 export PS2SDK=$PKGTMP/opt/ps2dev/ps2sdk
 cd ps2sdk
 make install-headers
+mkdir -p $PKGTMP/opt/ps2dev/ee/ee
 cd $PKGTMP/opt/ps2dev/ee/ee
 ln -s ../../ps2sdk/ee/include include
 cd $BLDTMP
